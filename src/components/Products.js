@@ -1,129 +1,99 @@
-import React, { useContext } from 'react';
-import { Link } from 'react-router-dom';
-import Footer from './Footer';
+import React, { useMemo, useState, useContext } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
+import { PRODUCTS, CATEGORIES } from '../data/products';
 import { CartContext } from '../App';
+import ProductCard from './ProductCard';
 
 function Products() {
-  const { addToCart } = useContext(CartContext);
+  const [params, setParams] = useSearchParams();
+  const { wishlist } = useContext(CartContext);
+  const cat = params.get('cat') || 'all';
+  const q = params.get('q') || '';
+  const favOnly = params.get('fav') === '1';
+  const [sort, setSort] = useState('popular');
 
-  const riceProducts = [
-    {
-      id: 1,
-      name: "Premium Basmati Rice",
-      description: "Aged 1-2 years, long grain aromatic rice from Himalayan foothills",
-      price: 120,
-      image: "🍚",
-      features: ["Aged Rice", "Aromatic", "Long Grain", "Gluten Free", "Premium Quality"]
-    },
-    {
-      id: 2,
-      name: "Sonamasuri Rice",
-      description: "Traditional short grain rice with soft texture and natural sweetness",
-      price: 80,
-      image: "🌾",
-      features: ["Daily Use", "Easy to Cook", "Soft Texture", "Natural Sweetness", "Fresh Harvest"]
-    },
-    {
-      id: 3,
-      name: "Brown Rice",
-      description: "Whole grain rice packed with nutrients, fiber, and natural goodness",
-      price: 100,
-      image: "🥘",
-      features: ["Whole Grain", "High Fiber", "Nutrient Rich", "Low Glycemic", "Healthy Choice"]
-    },
-    {
-      id: 4,
-      name: "Ponni Rice",
-      description: "Medium grain rice with excellent cooking quality and taste",
-      price: 75,
-      image: "🍚",
-      features: ["Medium Grain", "Good Taste", "Easy Digestion", "Daily Usage", "Quality Rice"]
-    },
-    {
-      id: 5,
-      name: "Red Rice",
-      description: "Nutritious red rice with unique flavor and health benefits",
-      price: 95,
-      image: "🌾",
-      features: ["Red Variety", "Nutritious", "Unique Flavor", "Iron Rich", "Traditional"]
-    },
-    {
-      id: 6,
-      name: "Mushy Rice",
-      description: "Perfect for idlis and dosas, soft and fluffy texture",
-      price: 85,
-      image: "🥞",
-      features: ["Soft Texture", "Idli Dosa", "Fermentation Ready", "Traditional", "South Indian"]
+  const setParam = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (!value || value === 'all') next.delete(key); else next.set(key, value);
+    setParams(next, { replace: true });
+  };
+
+  const list = useMemo(() => {
+    let out = PRODUCTS.slice();
+    if (favOnly) out = out.filter(p => wishlist.includes(p.id));
+    if (cat !== 'all') out = out.filter(p => p.category === cat);
+    if (q.trim()) {
+      const s = q.trim().toLowerCase();
+      out = out.filter(p =>
+        `${p.name} ${p.tagline} ${p.description} ${p.bestFor}`.toLowerCase().includes(s));
     }
-  ];
+    switch (sort) {
+      case 'price-low': out.sort((a, b) => a.pricePerKg - b.pricePerKg); break;
+      case 'price-high': out.sort((a, b) => b.pricePerKg - a.pricePerKg); break;
+      case 'rating': out.sort((a, b) => b.rating - a.rating); break;
+      case 'discount': out.sort((a, b) => (b.mrpPerKg - b.pricePerKg) / b.mrpPerKg - (a.mrpPerKg - a.pricePerKg) / a.mrpPerKg); break;
+      default: out.sort((a, b) => b.reviews - a.reviews);
+    }
+    return out;
+  }, [cat, q, sort, favOnly, wishlist]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100">
-      {/* Navigation */}
-      {/* Header */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto text-center">
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6">Premium Rice Varieties</h1>
-          <p className="text-xl text-gray-700 max-w-3xl mx-auto">
-            Discover our finest selection of premium quality rice sourced directly from the best farms across India.
-          </p>
+    <div>
+      <div className="page-head">
+        <div className="container">
+          <h1>{favOnly ? '♥ Your Wishlist' : cat === 'all' ? 'All Rice Varieties' : `${CATEGORIES.find(c => c.id === cat)?.label || 'Rice'}`}</h1>
+          <p>Lab-tested, sealed fresh and delivered across India. Free delivery above ₹500 · COD available.</p>
         </div>
-      </section>
+      </div>
 
-      {/* Products Grid */}
-      <section className="pb-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {riceProducts.map((product) => (
-              <div key={product.id} className="bg-white rounded-xl p-6 border border-gray-200 shadow-lg hover:shadow-xl transition-all duration-300">
-                <div className="text-center mb-4">
-                  <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <span className="text-4xl text-orange-600">{product.image}</span>
-                  </div>
-                  <h3 className="text-xl font-semibold text-gray-900 mb-2">{product.name}</h3>
-                  <p className="text-gray-600 mb-4">{product.description}</p>
-                  <p className="text-2xl font-bold text-orange-600 mb-4">₹{product.price}/kg</p>
-                </div>
-
-                <div className="mb-6">
-                  <h4 className="text-gray-900 font-medium mb-2">Key Features:</h4>
-                  <ul className="text-gray-600 text-sm space-y-1">
-                    {product.features.map((feature, index) => (
-                      <li key={index} className="flex items-center">
-                        <span className="text-green-500 mr-2">✓</span>
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <button 
-                  onClick={() => addToCart(product)}
-                  className="w-full bg-orange-600 hover:bg-orange-700 text-white py-2 px-4 rounded-lg transition-colors"
-                >
-                  Add to Cart
-                </button>
-              </div>
+      <div className="toolbar">
+        <div className="container">
+          <div className="search-box">
+            <span>🔍</span>
+            <input
+              value={q}
+              onChange={(e) => setParam('q', e.target.value)}
+              placeholder="Search rice — e.g. basmati, idli, brown…"
+            />
+          </div>
+          <select className="sort-sel" value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="popular">Sort: Most Popular</option>
+            <option value="price-low">Price: Low → High</option>
+            <option value="price-high">Price: High → Low</option>
+            <option value="rating">Highest Rated</option>
+            <option value="discount">Biggest Discount</option>
+          </select>
+        </div>
+        <div className="container" style={{ paddingTop: 0 }}>
+          <div className="pills">
+            {CATEGORIES.map(c => (
+              <button
+                key={c.id}
+                className={`pill ${cat === c.id && !favOnly ? 'sel' : ''}`}
+                onClick={() => { setParam('cat', c.id); setParam('fav', ''); }}
+              >{c.icon} {c.label}</button>
             ))}
           </div>
+          <span className="result-count">{list.length} product{list.length !== 1 ? 's' : ''} found</span>
+        </div>
+      </div>
+
+      <section className="section">
+        <div className="container">
+          {list.length === 0 ? (
+            <div className="empty-box">
+              <div className="big">🔍</div>
+              <h2>No rice matched your search</h2>
+              <p style={{ color: 'var(--muted)' }}>{favOnly ? 'Tap ♡ on any product to save it here.' : 'Try a different name or category.'}</p>
+              <Link to="/products" className="btn btn-primary" onClick={() => setParams({})}>See All Rice</Link>
+            </div>
+          ) : (
+            <div className="grid-products">
+              {list.map(p => <ProductCard key={p.id} product={p} />)}
+            </div>
+          )}
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto text-center">
-          <div className="bg-white rounded-2xl p-8 border border-gray-200 shadow-lg">
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">Need Help Choosing?</h2>
-            <p className="text-gray-600 mb-6">Our experts can help you select the perfect rice variety for your specific needs and cooking requirements.</p>
-            <Link to="/services" className="bg-orange-600 hover:bg-orange-700 text-white px-8 py-3 rounded-lg font-semibold transition-colors">
-              Get Expert Advice
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <Footer />
     </div>
   );
 }

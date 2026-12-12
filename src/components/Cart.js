@@ -1,93 +1,132 @@
-import React from 'react';
+import React, { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CartContext } from '../App';
+import { formatINR, PROMO_CODES, FREE_DELIVERY_ABOVE, DELIVERY_FEE } from '../data/products';
 
-function Cart({ cartItems, removeFromCart, updateQuantity, totalPrice }) {
+export function calcTotals(cartItems, promoCode) {
+  const subtotal = cartItems.reduce((t, i) => t + i.price * i.quantity, 0);
+  const mrpTotal = cartItems.reduce((t, i) => t + (i.mrp || i.price) * i.quantity, 0);
+  const promo = promoCode ? PROMO_CODES[promoCode] : null;
+  let promoDiscount = 0;
+  if (promo && subtotal >= promo.min) {
+    promoDiscount = Math.min(promo.max, Math.round(subtotal * promo.pct));
+  }
+  const afterPromo = subtotal - promoDiscount;
+  const delivery = cartItems.length === 0 || afterPromo >= FREE_DELIVERY_ABOVE ? 0 : DELIVERY_FEE;
+  return {
+    subtotal, mrpTotal, promoDiscount, promo,
+    delivery, total: afterPromo + delivery,
+    savings: (mrpTotal - subtotal) + promoDiscount,
+  };
+}
+
+export default function Cart() {
+  const { cartItems, removeFromCart, updateQuantity, clearCart } = useContext(CartContext);
+  const [promoInput, setPromoInput] = useState('');
+  const [promoCode, setPromoCode] = useState(null);
+  const [promoMsg, setPromoMsg] = useState(null);
+
+  const totals = calcTotals(cartItems, promoCode);
+  const progress = Math.min(100, Math.round((totals.subtotal / FREE_DELIVERY_ABOVE) * 100));
+
+  const applyPromo = () => {
+    const code = promoInput.trim().toUpperCase();
+    const promo = PROMO_CODES[code];
+    if (!promo) { setPromoMsg({ ok: false, text: '❌ Invalid promo code. Try RICE10.' }); setPromoCode(null); return; }
+    if (totals.subtotal < promo.min) {
+      setPromoMsg({ ok: false, text: `❌ ${code} needs a minimum order of ${formatINR(promo.min)}.` });
+      setPromoCode(null); return;
+    }
+    setPromoCode(code);
+    setPromoMsg({ ok: true, text: `✓ ${code} applied — ${promo.label}` });
+  };
+
+  if (cartItems.length === 0) {
+    return (
+      <div className="section"><div className="container" style={{ maxWidth: 640 }}>
+        <div className="empty-box">
+          <div className="big">🛒</div>
+          <h2>Your cart is empty</h2>
+          <p style={{ color: 'var(--muted)' }}>Add some farm-fresh rice — your kitchen will thank you.</p>
+          <Link to="/products" className="btn btn-primary btn-lg">Shop Rice Varieties</Link>
+        </div>
+      </div></div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-8">Shopping Cart</h1>
-        
-        {cartItems.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-4xl text-gray-400">🛒</span>
-            </div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Your cart is empty</h2>
-            <p className="text-gray-600 mb-6">Add some delicious rice to your cart</p>
-            <Link 
-              to="/products" 
-              className="bg-orange-600 hover:bg-orange-700 text-white px-6 py-3 rounded-lg font-semibold transition-colors"
-            >
-              Shop Rice Varieties
-            </Link>
-          </div>
-        ) : (
-          <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900">Cart Items ({cartItems.length})</h2>
-            </div>
-            
-            <div className="divide-y divide-gray-200">
-              {cartItems.map((item, index) => (
-                <div key={index} className="px-6 py-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <h3 className="text-lg font-medium text-gray-900">{item.name}</h3>
-                      <p className="text-sm text-gray-600">{item.description}</p>
-                      <p className="text-lg font-semibold text-orange-600">₹{item.price}/kg</p>
-                    </div>
-                    
-                    <div className="flex items-center space-x-4">
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => updateQuantity(index, Math.max(1, item.quantity - 1))}
-                          className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300"
-                        >
-                          <span className="text-gray-600">-</span>
-                        </button>
-                        <span className="w-8 text-center font-medium">{item.quantity}</span>
-                        <button
-                          onClick={() => updateQuantity(index, item.quantity + 1)}
-                          className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300"
-                        >
-                          <span className="text-gray-600">+</span>
-                        </button>
-                      </div>
-                      
-                      <div className="text-right">
-                        <p className="text-lg font-semibold text-gray-900">
-                          ₹{item.price * item.quantity}
-                        </p>
-                      </div>
-                      
-                      <button
-                        onClick={() => removeFromCart(index)}
-                        className="text-red-600 hover:text-red-800 font-medium"
-                      >
-                        Remove
-                      </button>
-                    </div>
+    <div className="section" style={{ paddingTop: 36 }}>
+      <div className="container">
+        <h1 style={{ margin: '0 0 6px' }}>🛒 Shopping Cart <span style={{ color: 'var(--muted)', fontSize: 18 }}>({cartItems.length} item{cartItems.length > 1 ? 's' : ''})</span></h1>
+        <p style={{ color: 'var(--muted)', marginTop: 0 }}>
+          {totals.subtotal >= FREE_DELIVERY_ABOVE
+            ? '🎉 You unlocked FREE delivery!'
+            : `Add ${formatINR(FREE_DELIVERY_ABOVE - totals.subtotal)} more for FREE delivery`}
+        </p>
+
+        <div className="cart-layout">
+          <div>
+            <div className="panel">
+              {cartItems.map(item => (
+                <div className="cart-item" key={item.key}>
+                  <div className="cart-thumb">
+                    {item.image
+                      ? <img src={item.image} alt={item.name} onError={(e) => { e.currentTarget.outerHTML = `<span style="font-size:34px">${item.emoji || '🍚'}</span>`; }} />
+                      : item.emoji || '🍚'}
                   </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Link to={`/product/${item.id}`} className="nm">{item.name}</Link>
+                    <div className="dt">{item.packKg} kg pack · ₹{item.pricePerKg}/kg</div>
+                    <button className="remove-link" onClick={() => removeFromCart(item.key)}>🗑 Remove</button>
+                  </div>
+                  <div className="mini-qty">
+                    <button onClick={() => updateQuantity(item.key, item.quantity - 1)}>−</button>
+                    <span>{item.quantity}</span>
+                    <button onClick={() => updateQuantity(item.key, item.quantity + 1)}>+</button>
+                  </div>
+                  <b style={{ minWidth: 84, textAlign: 'right' }}>{formatINR(item.price * item.quantity)}</b>
                 </div>
               ))}
-            </div>
-            
-            <div className="px-6 py-4 bg-gray-50">
-              <div className="flex justify-between items-center">
-                <div>
-                  <p className="text-lg font-semibold text-gray-900">Total: ₹{totalPrice}</p>
-                  <p className="text-sm text-gray-600">Free delivery on orders above ₹500</p>
-                </div>
-                <button className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-lg font-semibold transition-colors">
-                  Proceed to Checkout
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14, flexWrap: 'wrap', gap: 8 }}>
+                <Link to="/products" style={{ color: 'var(--green-d)', fontWeight: 700 }}>← Continue shopping</Link>
+                <button className="remove-link" onClick={clearCart}>Clear cart</button>
               </div>
             </div>
+
+            <div className="panel">
+              <h3>🎟️ Have a promo code?</h3>
+              <div className="promo-row">
+                <input value={promoInput} onChange={(e) => setPromoInput(e.target.value)} placeholder="e.g. RICE10" onKeyDown={(e) => e.key === 'Enter' && applyPromo()} />
+                <button className="btn btn-dark" onClick={applyPromo}>Apply</button>
+              </div>
+              {promoMsg && <div className={`promo-msg ${promoMsg.ok ? 'ok' : 'err'}`}>{promoMsg.text}</div>}
+              <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 0 }}>
+                Try <b>RICE10</b> (10% off ₹499+) · <b>FIRST15</b> (15% off ₹799+) · <b>BULK20</b> (20% off ₹2,000+)
+              </p>
+            </div>
           </div>
-        )}
+
+          <div className="panel" style={{ position: 'sticky', top: 96 }}>
+            <h3>Order Summary</h3>
+            <div className="freebar"><i style={{ width: `${progress}%` }} /></div>
+            <div className="summary-row"><span>Subtotal</span><b>{formatINR(totals.subtotal)}</b></div>
+            <div className="summary-row"><span>MRP savings</span><span style={{ color: 'var(--green)' }}>− {formatINR(totals.mrpTotal - totals.subtotal)}</span></div>
+            {totals.promoDiscount > 0 && (
+              <div className="summary-row"><span>Promo ({promoCode})</span><span style={{ color: 'var(--green)' }}>− {formatINR(totals.promoDiscount)}</span></div>
+            )}
+            <div className="summary-row">
+              <span>Delivery</span>
+              <b style={{ color: totals.delivery === 0 ? 'var(--green)' : undefined }}>{totals.delivery === 0 ? 'FREE' : formatINR(totals.delivery)}</b>
+            </div>
+            <div className="summary-row grand"><span>Grand Total</span><span>{formatINR(totals.total)}</span></div>
+            {totals.savings > 0 && <p style={{ color: 'var(--green-d)', fontWeight: 700, fontSize: 13.5, margin: '8px 0 0' }}>🎉 You are saving {formatINR(totals.savings)} on this order</p>}
+            <Link to={`/checkout${promoCode ? `?promo=${promoCode}` : ''}`} className="btn btn-primary btn-lg btn-block" style={{ marginTop: 18 }}>
+              Proceed to Checkout →
+            </Link>
+            <p style={{ fontSize: 12.5, color: 'var(--muted)', textAlign: 'center', margin: '12px 0 0' }}>🔒 Secure checkout · UPI, Cards &amp; Cash on Delivery</p>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
-
-export default Cart;
